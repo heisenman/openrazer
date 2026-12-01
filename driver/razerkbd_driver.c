@@ -1120,6 +1120,21 @@ static ssize_t razer_attr_write_keyswitch_optimization(struct device *dev, struc
 
     // Toggle Keyswitch Optimization
     switch (device->usb_pid) {
+    case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRED:
+    case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRELESS:
+        // Single command; values captured from Razer Synapse:
+        //   Typing: 01 14 19 28   Gaming: 00 14 00 28
+        request = get_razer_report(0x02, 0x02, 0x04);
+        request.arguments[0] = mode ? 0x00 : 0x01;
+        request.arguments[1] = 0x14;
+        request.arguments[2] = mode ? 0x00 : 0x19;
+        request.arguments[3] = 0x28;
+        request.transaction_id.id = 0x1f;
+        err = razer_send_payload(device, &request, &response);
+        if (err)
+            return err;
+        break;
+
     case USB_DEVICE_ID_RAZER_HUNTSMAN_V2_TENKEYLESS:
     case USB_DEVICE_ID_RAZER_HUNTSMAN_V2:
         request = razer_chroma_misc_set_keyswitch_optimization_command1(mode);
@@ -1159,6 +1174,8 @@ static ssize_t razer_attr_read_keyswitch_optimization(struct device *dev, struct
     switch (device->usb_pid) {
     case USB_DEVICE_ID_RAZER_HUNTSMAN_V2_TENKEYLESS:
     case USB_DEVICE_ID_RAZER_HUNTSMAN_V2:
+    case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRED:
+    case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRELESS:
         request = razer_chroma_misc_get_keyswitch_optimization();
         request.transaction_id.id = 0x1f;
         break;
@@ -1172,10 +1189,19 @@ static ssize_t razer_attr_read_keyswitch_optimization(struct device *dev, struct
     if (err)
         return err;
 
-    if(response.arguments[1] == 0x14) { // Either 0x00 or 0x14
-        state = 0; // Typing
-    } else {
-        state = 1; // Gaming
+    switch (device->usb_pid) {
+    case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRED:
+    case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRELESS:
+        // Typing: 01 14 19 28, Gaming: 00 14 00 28
+        state = (response.arguments[0] == 0x01) ? 0 : 1;
+        break;
+    default:
+        if(response.arguments[1] == 0x14) { // Either 0x00 or 0x14
+            state = 0; // Typing
+        } else {
+            state = 1; // Gaming
+        }
+        break;
     }
 
     return sysfs_emit(buf, "%d\n", state);
@@ -5710,10 +5736,12 @@ static int razer_kbd_probe(struct hid_device *hdev, const struct hid_device_id *
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_poll_rate);                     // Poll Rate
             break;
 
-        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRED:
-        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRELESS:
         case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRED:
         case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRELESS:
+            CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_keyswitch_optimization);        // Keyswitch Optimization
+            fallthrough;
+        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRED:
+        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRELESS:
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_matrix_effect_wave);            // Wave effect
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_matrix_effect_spectrum);        // Spectrum effect
             CREATE_DEVICE_FILE(&hdev->dev, &dev_attr_matrix_effect_starlight);       // Starlight effect
@@ -6286,10 +6314,12 @@ static void razer_kbd_disconnect(struct hid_device *hdev)
             device_remove_file(&hdev->dev, &dev_attr_poll_rate);                     // Poll Rate
             break;
 
-        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRED:
-        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRELESS:
         case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRED:
         case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_LOW_PROFILE_HYPERSPEED_WIRELESS:
+            device_remove_file(&hdev->dev, &dev_attr_keyswitch_optimization);        // Keyswitch Optimization
+            fallthrough;
+        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRED:
+        case USB_DEVICE_ID_RAZER_BLACKWIDOW_V4_TENKEYLESS_HYPERSPEED_WIRELESS:
             device_remove_file(&hdev->dev, &dev_attr_matrix_effect_wave);            // Wave effect
             device_remove_file(&hdev->dev, &dev_attr_matrix_effect_spectrum);        // Spectrum effect
             device_remove_file(&hdev->dev, &dev_attr_matrix_effect_starlight);       // Starlight effect

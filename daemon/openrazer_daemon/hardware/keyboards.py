@@ -437,6 +437,7 @@ class RazerBlackWidowV4LowProfileHyperSpeedWired(_RippleKeyboard):
                'set_custom_effect', 'set_key_row', 'get_game_mode', 'set_game_mode',
                'set_starlight_random_effect', 'set_starlight_single_effect', 'set_starlight_dual_effect',
                'get_poll_rate', 'set_poll_rate', 'get_supported_poll_rates',
+               'get_keyswitch_optimization', 'set_keyswitch_optimization',
                'set_ripple_effect', 'set_ripple_effect_random_colour', 'get_battery', 'is_charging']
 
     DEVICE_IMAGE = "https://dl.razerzone.com/src2/15142/15142-1-en-v1.png"
